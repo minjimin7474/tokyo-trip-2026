@@ -128,6 +128,9 @@ input,select,textarea{font:inherit;color:var(--text)}
 .item.backup{background:transparent;box-shadow:none;border:1.5px dashed #cfd0e2;opacity:.6}
 .item.backup[data-open]{opacity:.9;background:var(--card)}
 .item.backup .ttl{font-weight:500;color:var(--text)}
+.rbadge{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:3px}
+.rbadge.ok{background:#e3f4e9;color:#2f8550}.rbadge.todo{background:var(--accent-bg);color:var(--accent-d)}
+.rbadge.warn{background:#fff1dc;color:#a76712}.rbadge.skip{background:var(--soft);color:var(--sub)}
 .bk{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--sub)}
 .item[data-row] .head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .item.dragging{position:relative;z-index:20;box-shadow:0 12px 28px rgba(35,38,77,.22);transform:translateY(var(--dy,0)) scale(1.02);transition:box-shadow .15s}
@@ -475,6 +478,41 @@ function matchPlace(it, places) {
   if (!p && /숙소|호텔|체크아웃|체크인/.test(it.title) && parts.length < 2) p = places.find(x => /숙소/.test(x.date)) || null;
   return p;
 }
+/* 일정 카드 ↔ 예약 현황 연결: 같은 날짜 일정 중 제목이 가장 많이 겹치는 카드 하나에 붙임 (시각이 같으면 가산) */
+const RESV_MAP = new WeakMap();
+function resvMap() {
+  if (!S.data) return {};
+  let m = RESV_MAP.get(S.data); if (m) return m;
+  m = {};
+  const items = S.data.items || [], backups = S.data.backups || [];
+  ((resvData() || {}).items || []).forEach(r => {
+    const st = resvStatus(r); if (!st || /필요 없음/.test(st)) return;
+    const dk = dkey(r.date); if (!dk) return;
+    const isBk = /백업/.test(r.title);
+    const pool = (isBk ? backups.map(b => Object.assign({ key: b.id }, b)) : items.map(it => Object.assign({ key: it.row }, it))).filter(it => dkey(it.date) === dk);
+    let best = null, bs = 0;
+    if (r.cat === '숙소' || /^\d{1,2}\/\d{1,2}~/.test(r.date)) {
+      best = pool.find(it => /체크인/.test(it.title)) || null;
+    } else {
+      const rt = pnorm(String(r.title).replace(/\((백업|[^)]*QR[^)]*)\)/g, '').split(',')[0]);
+      pool.forEach(it => {
+        const mm = lcs(rt, pnorm(it.title)); const l = mm.length + (/[§③]/.test(mm) ? 1 : 0);
+        const tm = normTime(r.time) && normTime(r.time) === normTime(it.time);
+        if (l < 3 || (l < 4 && !tm)) return;
+        const sc = l + (tm ? 3 : 0);
+        if (sc > bs) { bs = sc; best = it; }
+      });
+    }
+    if (best && !m[best.key]) m[best.key] = { status: st, kind: resvKind(st) };
+  });
+  RESV_MAP.set(S.data, m);
+  return m;
+}
+function resvBadge(key) {
+  const r = resvMap()[key];
+  return r ? `<span class="rbadge ${r.kind}">${r.kind === 'ok' ? '✓ ' : ''}${esc(r.status)}</span>` : '';
+}
+
 function placeOf(it) {
   if (it.place) return { place: it.place, placeUrl: it.placeUrl };
   if (it._mp === undefined) {
@@ -694,7 +732,7 @@ function renderBackup(b) {
   const open = S.open === b.id;
   const head = `<button class="head" onclick="toggle('${b.id}')" aria-expanded="${open}">
       <span class="ic">${iconOf(b)}</span>
-      <span class="ttl">${esc(b.title)}<span class="meta"><span class="bk">백업</span></span></span>
+      <span class="ttl">${esc(b.title)}<span class="meta"><span class="bk">백업</span>${resvBadge(b.id)}</span></span>
     </button>`;
   if (!open) return `<article class="item backup">${head}</article>`;
   const P = placeOf(b), nav = navUrl(P);
@@ -712,7 +750,8 @@ function renderBackup(b) {
 function renderItem(it, cls) {
   const open = S.open === it.row;
   const names = namesIn(it.who);
-  const who = it.who && it.who !== '전원' ? `<span class="meta"><span class="who">${names.map(dotOf).join('')}${esc(it.who)}</span></span>` : '';
+  const rb = resvBadge(it.row);
+  const who = (it.who && it.who !== '전원') || rb ? `<span class="meta">${it.who && it.who !== '전원' ? `<span class="who">${names.map(dotOf).join('')}${esc(it.who)}</span>` : ''}${rb}</span>` : '';
   const lines = opinionLines(it);
   let peek = '';
   if (!open && lines.length) { // 접힌 카드엔 최근 의견 2줄만
