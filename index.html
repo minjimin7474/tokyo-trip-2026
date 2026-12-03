@@ -125,6 +125,16 @@ input,select,textarea{font:inherit;color:var(--text)}
 .peek b{font-weight:600;color:var(--text);margin-right:4px}
 .peek .more{color:var(--sub);font-size:11.5px}
 .item .body{padding:0 14px 14px}
+.item.backup{background:transparent;box-shadow:none;border:1.5px dashed #cfd0e2;opacity:.6}
+.item.backup[data-open]{opacity:.9;background:var(--card)}
+.item.backup .ttl{font-weight:500;color:var(--text)}
+.bk{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--sub)}
+.item[data-row] .head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.item.dragging{position:relative;z-index:20;box-shadow:0 12px 28px rgba(35,38,77,.22);transform:translateY(var(--dy,0)) scale(1.02);transition:box-shadow .15s}
+.item.drop-before{box-shadow:0 -3px 0 var(--accent),var(--shadow)}
+.item.drop-after{box-shadow:0 3px 0 var(--accent),var(--shadow)}
+body.is-dragging{overflow:hidden}
+.draghint{font-size:11.5px;color:var(--sub);text-align:center;margin:4px 0 0}
 .map{width:100%;height:170px;border:0;border-radius:14px;background:var(--soft);display:block}
 .placeline{font-size:12.5px;color:var(--sub);margin:8px 0 0}
 .memo{margin:10px 0 0;font-size:13.5px;background:var(--soft);border-radius:12px;padding:10px 12px}
@@ -635,13 +645,20 @@ function renderSchedule() {
 
   // 같은 시간에 여럿이면 나란히
   const items = S.data.items.filter(it => it.date === day.date && itemVisible(it));
+  // 시간표의 '(백업)' 칸: 그 시각보다 이른 일정 바로 뒤에 흐린 카드로 끼워 넣기
+  const list = items.slice();
+  (S.data.backups || []).filter(b => b.date === day.date).forEach(b => {
+    const bt = normTime(b.time); let at = 0, lt = '';
+    list.forEach((it, i) => { const t = normTime(it.time) || lt; if (t) lt = t; if (!bt || (t && t <= bt)) at = i + 1; });
+    list.splice(at, 0, Object.assign({ backup: true }, b));
+  });
   const slots = [];
   let lastT = '';
-  items.forEach(it => {
+  list.forEach(it => {
     const t = normTime(it.time);
     const s = slots[slots.length - 1];
-    if (t && s && s.t === t && s.label === (it.time || '')) s.items.push(it); // 시간 표기가 똑같을 때만 나란히
-    else slots.push({ t: t, label: it.time || '', items: [it], sortT: t || lastT });
+    if (!it.backup && t && s && !s.backup && s.t === t && s.label === (it.time || '')) s.items.push(it); // 시간 표기가 똑같을 때만 나란히
+    else slots.push({ t: t, label: it.backup ? (t || it.time || '') : (it.time || ''), items: [it], sortT: t || lastT, backup: !!it.backup });
     if (t) lastT = t;
   });
 
@@ -651,6 +668,7 @@ function renderSchedule() {
     let pre = '';
     if (today && !nowDrawn && s.sortT && s.sortT > now) { pre = `<div class="nowline">지금 ${now}</div>`; nowDrawn = true; }
     const cards = s.items.map(it => {
+      if (it.backup) return renderBackup(it);
       let cls = '';
       if (today) {
         if (s.sortT && s.sortT <= now) cls = 'past';
@@ -668,7 +686,27 @@ function renderSchedule() {
     ${(() => { const w = wxDay(day.date); return w ? `<div class="wxday">${w.icon} ${esc(w.label)} · <b>${w.max}°</b> / ${w.min}°${w.rain != null ? ` · 💧 ${w.rain}%` : ''}<span>도쿄 예보</span></div>` : ''; })()}
     <div class="filter">${filt}</div>
     <div class="tl">${html || '<div class="empty">이 날 일정이 없어요</div>'}${today && !nowDrawn && html ? `<div class="nowline">지금 ${now}</div>` : ''}</div>
+    ${items.length > 1 ? '<div class="draghint">카드를 꾹 눌러 끌면 순서를 바꿀 수 있어요</div>' : ''}
     <button class="addbtn" onclick="editItem(null)">＋ ${esc(day.date)} 일정 추가</button>`;
+}
+
+function renderBackup(b) {
+  const open = S.open === b.id;
+  const head = `<button class="head" onclick="toggle('${b.id}')" aria-expanded="${open}">
+      <span class="ic">${iconOf(b)}</span>
+      <span class="ttl">${esc(b.title)}<span class="meta"><span class="bk">백업</span></span></span>
+    </button>`;
+  if (!open) return `<article class="item backup">${head}</article>`;
+  const P = placeOf(b), nav = navUrl(P);
+  return `<article class="item backup" data-open>${head}
+    <div class="body">
+      ${P.place ? `<iframe class="map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(mapQuery(P))}&z=15&output=embed" title="${esc(P.place)} 지도"></iframe>
+        <div class="placeline">📍 <b>${esc(P.place)}</b>${P.addr ? `<br>${esc(P.addr)}` : ''}</div>` : ''}
+      ${nav ? `<div class="btns" style="margin-top:10px"><a class="btn primary" href="${esc(nav)}" rel="noopener">${navLabel(nav)}</a></div>` : ''}
+      ${b.memo ? `<div class="memo pre">${linkify(b.memo)}</div>` : ''}
+      <div class="small muted" style="margin-top:8px">백업 일정이에요 · 시트 '시간표' 탭에서 고칠 수 있어요</div>
+    </div>
+  </article>`;
 }
 
 function renderItem(it, cls) {
@@ -686,7 +724,7 @@ function renderItem(it, cls) {
       <span class="ttl">${esc(it.title)}${who}${peek}</span>
       ${(() => { const w = wxAt(it.date, it.time); return w ? `<span class="wx" title="${esc(w.label)}">${w.icon}<b>${w.temp}°</b>${w.rain >= 30 ? `<i>💧${w.rain}%</i>` : ''}</span>` : ''; })()}
     </button>`;
-  if (!open) return `<article class="item ${cls}">${head}</article>`;
+  if (!open) return `<article class="item ${cls}" data-row="${it.row}">${head}</article>`;
 
   const P = placeOf(it), nav = navUrl(P);
   const ops = lines.map(o => `<div class="op">${o.name ? `<b>${dotOf(o.name)}${esc(o.name)}</b>` : ''}<span class="optext">${linkify(o.text)}</span>${delBtn(o, `delOpinion(${it.row},${o.i})`)}</div>`).join('');
@@ -711,7 +749,72 @@ function renderItem(it, cls) {
     </div>
   </article>`;
 }
-function toggle(row) { S.open = S.open === row ? null : row; render(); }
+function toggle(row) { if (DRAG.justDropped) return; S.open = S.open === row ? null : row; render(); }
+
+/* ───────── 일정 카드 꾹 눌러 끌어서 순서 바꾸기 (접힌 카드만, 같은 날 안에서) ───────── */
+const DRAG = { timer: null, el: null, row: null, y0: 0, x0: 0, target: null, justDropped: false, raf: null, lastY: 0 };
+function dragCards() { return Array.from(document.querySelectorAll('.tl .item[data-row]')); }
+function dragClear() { document.querySelectorAll('.drop-before,.drop-after').forEach(e => e.classList.remove('drop-before', 'drop-after')); }
+function dragPick(y) {
+  const cards = dragCards().filter(c => c !== DRAG.el);
+  dragClear();
+  let t = null;
+  for (const c of cards) { const r = c.getBoundingClientRect(); if (y < r.top + r.height / 2) { t = { el: c, before: true }; break; } }
+  if (!t && cards.length) t = { el: cards[cards.length - 1], before: false };
+  if (t) t.el.classList.add(t.before ? 'drop-before' : 'drop-after');
+  DRAG.target = t;
+}
+function dragScroll() {
+  if (!DRAG.el) return;
+  const y = DRAG.lastY, h = window.innerHeight; let d = 0;
+  if (y < 90) d = -Math.ceil((90 - y) / 8); else if (y > h - 110) d = Math.ceil((y - (h - 110)) / 8);
+  if (d) { window.scrollBy(0, d); DRAG.y0 -= d; DRAG.el.style.setProperty('--dy', (y - DRAG.y0) + 'px'); dragPick(y); }
+  DRAG.raf = requestAnimationFrame(dragScroll);
+}
+function dragCancelHold() { clearTimeout(DRAG.timer); DRAG.timer = null; }
+function dragEnd(drop) {
+  dragCancelHold();
+  if (!DRAG.el) return;
+  cancelAnimationFrame(DRAG.raf);
+  const row = DRAG.row, t = DRAG.target;
+  DRAG.el.classList.remove('dragging'); DRAG.el.style.removeProperty('--dy'); DRAG.el = null;
+  document.body.classList.remove('is-dragging'); dragClear();
+  DRAG.justDropped = true; setTimeout(() => { DRAG.justDropped = false; }, 400);
+  if (!drop || !t) return;
+  const it = findItem(row), ref = findItem(+t.el.dataset.row);
+  if (!it || !ref || ref === it) return;
+  const arr = S.data.items, from = arr.indexOf(it);
+  const ri = arr.indexOf(ref), dest = t.before ? ri : ri + 1;
+  if (dest === from || dest === from + 1) return; // 제자리
+  const payload = { row: it.row, orig: origOf(it) };
+  payload[t.before ? 'before' : 'after'] = { row: ref.row, orig: origOf(ref) };
+  arr.splice(from, 1); arr.splice(dest > from ? dest - 1 : dest, 0, it); // 화면 먼저 바꿔 두기
+  write('moveItem', payload, '순서를 바꿨어요');
+}
+document.addEventListener('pointerdown', e => {
+  const head = e.target.closest && e.target.closest('.tl .item[data-row] > .head');
+  if (!head || !idle() || e.button > 0) return;
+  const el = head.parentNode;
+  DRAG.x0 = e.clientX; DRAG.y0 = e.clientY; DRAG.lastY = e.clientY;
+  dragCancelHold();
+  DRAG.timer = setTimeout(() => {
+    DRAG.timer = null; DRAG.el = el; DRAG.row = +el.dataset.row; DRAG.target = null;
+    el.classList.add('dragging'); document.body.classList.add('is-dragging');
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
+    DRAG.raf = requestAnimationFrame(dragScroll);
+  }, 420);
+});
+document.addEventListener('pointermove', e => {
+  if (DRAG.timer && Math.hypot(e.clientX - DRAG.x0, e.clientY - DRAG.y0) > 8) dragCancelHold(); // 스크롤하려는 것
+  if (!DRAG.el) return;
+  DRAG.lastY = e.clientY;
+  DRAG.el.style.setProperty('--dy', (e.clientY - DRAG.y0) + 'px');
+  dragPick(e.clientY);
+});
+document.addEventListener('touchmove', e => { if (DRAG.el) e.preventDefault(); }, { passive: false });
+document.addEventListener('pointerup', () => dragEnd(true));
+document.addEventListener('pointercancel', () => dragEnd(false));
+document.addEventListener('contextmenu', e => { if (DRAG.el || DRAG.timer) e.preventDefault(); });
 function findItem(row) { return S.data.items.find(i => i.row === row); }
 function origOf(it) { return { date: it.date, time: it.time, title: it.title }; }
 
