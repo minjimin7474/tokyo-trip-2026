@@ -604,7 +604,7 @@ function renderOverview(o) {
         <div class="chips">${chips}</div>
       </div>
     </section>
-    ${restHtml}${hotelHtml}${resv}
+    ${hotelHtml}${resv}<!-- 여행 요약 카드는 빼 둠 (restHtml, 다시 보이려면 앞에 추가) -->
     <section class="card" style="text-align:center">
       <div class="small muted">데이터가 안 터질 때를 대비해 출발 전에 저장해 두세요</div>
       <div class="btns" style="justify-content:center;margin-top:10px"><button class="btn primary" onclick="openPrint()">📄 일정 PDF로 저장</button></div>
