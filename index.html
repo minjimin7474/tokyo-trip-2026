@@ -177,6 +177,9 @@ input,select,textarea{font:inherit;color:var(--text)}
 .todo-meta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:12px;color:var(--sub);align-items:center}
 .due-soon{color:var(--accent-d);font-weight:700}
 .st-doing{font-size:11.5px;font-weight:700;color:#a76712;background:#fff1dc;border-radius:999px;padding:1px 8px}
+.chk-text{cursor:pointer;font-weight:500;font-size:14px}
+.chk-text.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.todo.is-done .chk-text{color:var(--sub);text-decoration:line-through}
 .todo-detail{margin-top:6px;font-size:13px;color:#5e6182}
 .todo-detail.clamp{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .todo-toggle{margin:4px 4px 0;font-size:13px}
@@ -356,7 +359,7 @@ const CAT_ICON = { '이동': '🚕', '식사': '🍽️', '체험·촬영': '�
 
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 S.tab = store('tokyo.tab') || 'overview';
-if (['overview', 'schedule', 'resv', 'memo'].indexOf(S.tab) < 0) S.tab = 'overview';
+if (['overview', 'schedule', 'resv', 'check'].indexOf(S.tab) < 0) S.tab = 'overview';
 S.me = store('tokyo.me');
 
 /* ───────── 도우미 ───────── */
@@ -523,20 +526,20 @@ function render() {
   const me = S.me ? `${dotOf(S.me)}${esc(S.me)}` : '나는?';
   document.getElementById('app').innerHTML = `
     <header class="top"><div class="wrap">
-      <h1>${{ overview: '여행 개요', schedule: '일정', resv: '예약', memo: '메모' }[S.tab] || '여행 개요'}</h1>
+      <h1>${{ overview: '여행 개요', schedule: '일정', resv: '예약', check: '확인할 것', memo: '메모' }[S.tab] || '여행 개요'}</h1>
       <button class="iconbtn" onclick="openPrint()" title="PDF로 저장" aria-label="PDF로 저장"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></button>
       <button class="iconbtn" onclick="load()" title="새로고침" aria-label="새로고침"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
       <button class="me" onclick="askMe()">${me}</button>
     </div></header>
     ${S.busy ? '<div class="busy">시트와 맞추는 중…</div>' : ''}
     ${S.offline ? `<div class="wrap"><div class="offline">📴 구글에 연결되지 않아 <b>${esc(new Date(S.data.fetchedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</b>에 저장된 일정을 보여 주고 있어요. 고치기·의견·메모는 연결되면 할 수 있어요.</div></div>` : ''}
-    <main class="wrap">${S.tab === 'schedule' ? renderSchedule() : S.tab === 'resv' ? renderResv() : S.tab === 'memo' ? renderMemos() : renderOverview(S.data.overview)}</main>
+    <main class="wrap">${S.tab === 'schedule' ? renderSchedule() : S.tab === 'resv' ? renderResv() : S.tab === 'check' ? renderChecks() : S.tab === 'memo' ? renderMemos() : renderOverview(S.data.overview)}</main>
     <nav class="nav"><div class="wrap">
       <button aria-current="${S.tab === 'overview'}" onclick="setTab('overview')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg>개요</button>
       <button aria-current="${S.tab === 'schedule'}" onclick="setTab('schedule')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>일정</button>
       <button aria-current="${S.tab === 'resv'}" onclick="setTab('resv')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></svg>예약</button>
-      <!-- 메모 탭은 항상 맨 오른쪽 끝 (새 탭은 이 줄 위에 추가) -->
-      <button aria-current="${S.tab === 'memo'}" onclick="setTab('memo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8.5 12.5h7M8.5 16h5"/></svg>메모</button>
+      <!-- 메모 탭은 빼고 그 자리에 '체크' 탭 (메모 화면 코드 renderMemos 는 남겨 둠) -->
+      <button aria-current="${S.tab === 'check'}" onclick="setTab('check')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>체크</button>
     </div></nav>`;
   const nx = document.querySelector('.item.next');
   if (S.scrollToNow && nx) { nx.scrollIntoView({ block: 'center' }); S.scrollToNow = false; }
@@ -804,6 +807,99 @@ function wxAt(dateStr, time) {
   let h = +t.slice(0, 2) + (+t.slice(3) >= 30 ? 1 : 0); if (h > 23) h = 23;
   const i = W.hourly.time.indexOf(`${iso}T${String(h).padStart(2, '0')}:00`); if (i < 0) return null;
   return Object.assign(wxOf(W.hourly.weather_code[i]), { temp: Math.round(W.hourly.temperature_2m[i]), rain: W.hourly.precipitation_probability[i] });
+}
+
+/* ───────── 체크리스트 ('확인할 것' 탭) ───────── */
+const CHK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12.5 4 4 8-9"/></svg>';
+function checks() { return S.data.checks || []; }
+function findCheck(row) { return checks().find(c => c.row === row); }
+function renderChecks() {
+  if (S.data && !Array.isArray(S.data.checks)) return `<section class="card"><div class="small muted" style="line-height:1.6">체크리스트를 불러오려면 Apps Script를 새 버전으로 배포해야 해요.<br>배포 후 새로고침하면 '확인할 것' 탭 내용이 여기에 나와요.</div></section>`;
+  const all = checks(), open = all.filter(c => !c.done), done = all.filter(c => c.done);
+  const pct = all.length ? Math.round(done.length / all.length * 100) : 0;
+  return `
+    <section class="card resv-sum">
+      <div class="resv-sum-top"><div><div class="small muted">출발 전 확인할 것</div><div class="resv-big">${done.length}<span> / ${all.length} 완료</span></div></div>
+        <div class="resv-left">${open.length ? `남은 것 <b>${open.length}</b>개` : '모두 끝났어요 🎉'}</div></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+    </section>
+    <form class="card todo-add" onsubmit="return addCheck(event)">
+      <input name="t" maxlength="500" placeholder="확인할 것 추가" autocomplete="off"><button class="btn primary" type="submit">추가</button>
+    </form>
+    <section class="card todo-list">${open.length ? open.map(renderCheck).join('') : '<div class="small muted" style="padding:6px 2px">남은 항목이 없어요</div>'}</section>
+    ${done.length ? `<button class="linkbtn todo-toggle" onclick="S.showDone=!S.showDone;render()">${S.showDone ? '▾' : '▸'} 완료 ${done.length}개</button>
+      ${S.showDone ? `<section class="card todo-list done">${done.map(renderCheck).join('')}</section>` : ''}` : ''}
+    <div style="height:8px"></div>`;
+}
+function renderCheck(c) {
+  const open = S.openCheck === c.row, cs = parseLines(c.comments);
+  const line = x => `<div class="op">${x.name ? `<b>${dotOf(x.name)}${esc(x.name)}</b>` : ''}<span class="optext">${linkify(x.text)}</span>${delBtn(x, `delCheckComment(${c.row},${x.i})`)}</div>`;
+  return `<div class="todo ${c.done ? 'is-done' : ''}">
+    <button class="chk ${c.done ? 'on' : ''}" onclick="toggleCheck(${c.row})" aria-label="${c.done ? '완료 취소' : '완료로 표시'}">${c.done ? CHK_SVG : ''}</button>
+    <div class="todo-main">
+      <div class="todo-title chk-text pre ${open ? '' : 'clamp'}" onclick="S.openCheck=S.openCheck===${c.row}?null:${c.row};render()">${open ? linkify(c.text) : esc(c.text)}</div>
+      ${!open ? `<button class="linkbtn" onclick="S.openCheck=${c.row};render()">💬 ${cs.length ? `댓글 ${cs.length}개` : '댓글'}</button>` : `
+        <div class="mcm">
+          ${cs.length ? `<div class="mcm-list">${cs.map(line).join('')}</div>` : ''}
+          <form class="opform" onsubmit="return sendCheckComment(event, ${c.row})">
+            <input name="t" placeholder="${S.me ? esc(S.me) + '(으)로 댓글 달기' : '댓글 달기'}" maxlength="300" autocomplete="off">
+            <button class="btn" type="submit">등록</button></form>
+        </div>
+        <div class="btns" style="margin-top:8px"><button class="linkbtn" onclick="S.openCheck=null;render()">접기</button><span style="flex:1"></span><button class="btn" onclick="editCheck(${c.row})">✏️ 수정</button></div>`}
+    </div>
+  </div>`;
+}
+function toggleCheck(row) {
+  const c = findCheck(row); if (!c) return;
+  write('saveCheck', { row: row, orig: c.text, fields: { done: !c.done } }, c.done ? '다시 확인할 것으로 옮겼어요' : '완료했어요 ✓');
+}
+function addCheck(e) {
+  e.preventDefault();
+  const v = e.target.t.value.trim(); if (!v) return false;
+  write('saveCheck', { fields: { text: v } }, '추가했어요');
+  return false;
+}
+function editCheck(row) {
+  const c = findCheck(row); if (!c) return;
+  S.editingCheck = c;
+  openSheet(`<h3>확인할 것 수정</h3>
+    <form onsubmit="return saveCheckForm(event)">
+      <label class="fld"><span>내용</span><textarea name="t" rows="6" required>${esc(c.text)}</textarea></label>
+      <div class="btns">
+        <button type="button" class="btn danger" onclick="delCheck()">삭제</button>
+        <span class="sp"></span>
+        <button type="button" class="btn" onclick="closeSheet()">취소</button>
+        <button class="btn primary">저장</button>
+      </div>
+    </form>`);
+}
+function saveCheckForm(e) {
+  e.preventDefault();
+  const c = S.editingCheck, v = e.target.t.value.trim();
+  if (!v) return false;
+  if (v === String(c.text).trim()) { closeSheet(); return false; }
+  write('saveCheck', { row: c.row, orig: c.text, fields: { text: v } }, '고쳤어요');
+  return false;
+}
+function delCheck() {
+  const c = S.editingCheck;
+  if (!confirm('이 항목을 지울까요? 시트에서도 지워져요.')) return;
+  S.openCheck = null;
+  write('deleteCheck', { row: c.row, orig: c.text }, '지웠어요');
+}
+function sendCheckComment(e, row) {
+  e.preventDefault();
+  const t = e.target.t.value.trim(); if (!t) return false;
+  if (!S.me) { askMe(); return false; }
+  const c = findCheck(row); if (!c) return false;
+  write('addCheckComment', { row: row, orig: c.text, name: S.me, text: t }, '댓글을 남겼어요');
+  return false;
+}
+function delCheckComment(row, i) {
+  const c = findCheck(row); if (!c) return;
+  const x = parseLines(c.comments)[i]; if (!x) return;
+  if (!confirm('이 댓글을 지울까요?')) return;
+  write('deleteCheckComment', { row: row, orig: c.text, index: i, line: x.raw }, '댓글을 지웠어요');
 }
 
 /* ───────── 자유 메모 ───────── */
