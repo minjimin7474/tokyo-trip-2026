@@ -430,6 +430,38 @@ function copyText(text) {
 }
 
 /* ───────── 데이터 불러오기·저장 ───────── */
+/* '장소' 탭과 일정 제목을 맞춰 지도를 자동으로 붙임 (일정에 장소를 직접 적었으면 그게 우선) */
+const pnorm = s => String(s || '').replace(/치이카와/g, '§').replace(/T3|제3터미널/gi, '③').replace(/[\s·,:@\-–()（）]/g, '').toUpperCase();
+function lcs(a, b) { let best = 0, end = 0; const dp = new Array(b.length + 1).fill(0); for (let i = 1; i <= a.length; i++) { let prev = 0; for (let j = 1; j <= b.length; j++) { const t = dp[j]; dp[j] = a[i - 1] === b[j - 1] ? prev + 1 : 0; if (dp[j] > best) { best = dp[j]; end = i; } prev = t; } } return a.slice(end - best, end); }
+const dkey = s => (String(s).match(/\d{1,2}\/\d{1,2}/) || [''])[0];
+function bestOf(title, date, places) {
+  const t = pnorm(title); let best = null, bs = 0;
+  places.forEach(p => {
+    const n = pnorm(p.name.replace(/\((선택|백업)\)/g, ''));
+    const m = lcs(t, n); const l = m.length + (/[§③]/.test(m) ? 1 : 0); // 치이카와·터미널 기호는 가산
+    if (l < 3 || l < Math.min(4, n.length * 0.5)) return;
+    const s = l + (dkey(p.date) && dkey(p.date) === dkey(date) ? 2 : 0);
+    if (s > bs) { bs = s; best = p; }
+  });
+  return best;
+}
+function matchPlace(it, places) {
+  if (!it.title) return null;
+  const parts = String(it.title).split('→');
+  let p = parts.length > 1 ? bestOf(parts[parts.length - 1], it.date, places) : null; // 이동은 도착지 우선
+  if (!p) p = bestOf(it.title, it.date, places);
+  if (!p && /숙소|호텔|체크아웃|체크인/.test(it.title) && parts.length < 2) p = places.find(x => /숙소/.test(x.date)) || null;
+  return p;
+}
+function placeOf(it) {
+  if (it.place) return { place: it.place, placeUrl: it.placeUrl };
+  if (it._mp === undefined) {
+    const t = String(it.title || '').trim();
+    it._mp = /로 이동$/.test(t) && !/숙소/.test(t) ? null : matchPlace(it, (S.data && S.data.places) || []);
+  }
+  const p = it._mp;
+  return p ? { place: p.name, placeUrl: p.url, addr: p.addr, note: p.note, auto: true } : { place: '', placeUrl: '' };
+}
 function gotData(d) {
   S.data = d;
   if (S.firstLoad === undefined) { S.firstLoad = true; pickInitialDay(); }
@@ -629,12 +661,12 @@ function renderItem(it, cls) {
     </button>`;
   if (!open) return `<article class="item ${cls}">${head}</article>`;
 
-  const nav = navUrl(it);
+  const P = placeOf(it), nav = navUrl(P);
   const ops = lines.map(o => `<div class="op">${o.name ? `<b>${dotOf(o.name)}${esc(o.name)}</b>` : ''}<span class="optext">${linkify(o.text)}</span>${delBtn(o, `delOpinion(${it.row},${o.i})`)}</div>`).join('');
   return `<article class="item ${cls}">${head}
     <div class="body">
-      ${it.place ? `<iframe class="map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(mapQuery(it))}&z=15&output=embed" title="${esc(it.place)} 지도"></iframe>
-        <div class="placeline">📍 ${esc(it.place)}</div>` : ''}
+      ${P.place ? `<iframe class="map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(mapQuery(P))}&z=15&output=embed" title="${esc(P.place)} 지도"></iframe>
+        <div class="placeline">📍 <b>${esc(P.place)}</b>${P.addr ? `<br>${esc(P.addr)}` : ''}${P.note ? `<br><span class="small">🕒 ${esc(P.note)}</span>` : ''}</div>` : ''}
       <div class="btns" style="margin-top:10px">
         ${nav ? `<a class="btn primary" href="${esc(nav)}" rel="noopener">${navLabel(nav)}</a>` : ''}
         ${it.sourceUrl ? `<a class="btn" href="${esc(it.sourceUrl)}" rel="noopener">🔗 출처</a>` : ''}
@@ -688,10 +720,10 @@ function renderPrint() {
   const rest = o.info.filter(r => /가는 편|오는 편|공항 이동/.test(r.label)).map(r => `<div><b>${esc(r.label)}</b> ${esc(r.value)}</div>`).join('');
   const days = dayList().map(d => {
     const rows = S.data.items.filter(it => it.date === d.date).map(it => {
-      const nav = navUrl(it);
+      const P = placeOf(it), nav = navUrl(P);
       return `<tr><td class="t">${esc(it.time || '·')}</td><td>
         <span class="ti">${iconOf(it)} ${esc(it.title)}</span>${it.who && it.who !== '전원' ? `<span class="tag">${esc(it.who)}</span>` : ''}
-        ${it.place ? `<div class="pl">📍 ${nav ? `<a href="${esc(nav)}">${esc(it.place)}</a>` : esc(it.place)}</div>` : ''}
+        ${P.place ? `<div class="pl">📍 ${nav ? `<a href="${esc(nav)}">${esc(P.place)}</a>` : esc(P.place)}${P.addr ? ` · ${esc(P.addr)}` : ''}</div>` : ''}
         ${it.memo ? `<div class="mm">${esc(it.memo)}</div>` : ''}
         ${it.sourceUrl ? `<div class="pl"><a href="${esc(it.sourceUrl)}">🔗 출처</a></div>` : ''}
       </td></tr>`;
