@@ -129,8 +129,8 @@ input,select,textarea{font:inherit;color:var(--text)}
 .item.backup[data-open]{opacity:.9;background:var(--card)}
 .item.backup .ttl{font-weight:500;color:var(--text)}
 .rbadge{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:3px}
-.rbadge.ok{background:#e3f4e9;color:#2f8550}.rbadge.todo{background:var(--accent-bg);color:var(--accent-d)}
-.rbadge.warn{background:#fff1dc;color:#a76712}.rbadge.skip{background:var(--soft);color:var(--sub)}
+.rbadge.rb-ok{background:#e3f4e9;color:#2f8550}.rbadge.rb-todo{background:var(--accent-bg);color:var(--accent-d)}
+.rbadge.rb-warn{background:#fff1dc;color:#a76712}.rbadge.rb-skip{background:var(--soft);color:var(--sub)}
 .bk{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--sub)}
 .item[data-row] .head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .item.dragging{position:relative;z-index:20;box-shadow:0 12px 28px rgba(35,38,77,.22);transform:translateY(var(--dy,0)) scale(1.02);transition:box-shadow .15s}
@@ -510,7 +510,7 @@ function resvMap() {
 }
 function resvBadge(key) {
   const r = resvMap()[key];
-  return r ? `<span class="rbadge ${r.kind}">${r.kind === 'ok' ? '✓ ' : ''}${esc(r.status)}</span>` : '';
+  return r ? `<span class="rbadge rb-${r.kind}">${r.kind === 'ok' ? '✓ ' : ''}${esc(r.status)}</span>` : '';
 }
 
 function placeOf(it) {
