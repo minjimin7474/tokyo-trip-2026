@@ -543,6 +543,13 @@ function render() {
 }
 function setTab(t) { S.tab = t; store('tokyo.tab', t); S.scrollToNow = t === 'schedule'; render(); window.scrollTo(0, 0); }
 
+const HOTEL = {
+  ja: '〒170-8440 東京都豊島区東池袋3-1-5 サンシャインシティプリンスホテル',
+  ko: '선샤인시티 프린스 호텔 · 도쿄도 도시마구 히가시이케부쿠로 3-1-5',
+  access: '히가시이케부쿠로역(유라쿠초선) 6·7번 출구 도보 3분 · JR 이케부쿠로역 동쪽 출구 도보 8분',
+  checkin: '15:00 체크인 · 11:00 체크아웃',
+  map: 'サンシャインシティプリンスホテル',
+};
 function infoBy(label) { return S.data.overview.info.find(r => r.label.indexOf(label) >= 0); }
 const TRIP_TITLE = '윤아민지 도쿄 토벌 여행 🇯🇵'; // 타이틀 카드·PDF 제목 (비우면 시트 '요약' 탭 제목을 씀)
 function tripTitle(o) { return TRIP_TITLE || (o.title || '').replace(/_v\d+$/, '').replace(/일정$/, '').trim() || '여행'; }
@@ -552,12 +559,16 @@ function renderOverview(o) {
   const chips = members().map(m => `<span class="chip">${dotOf(m)}${esc(m)}</span>`).join('');
   const hotel = infoBy('숙소');
   const hotelName = hotel ? hotel.value.split('·')[0].replace(/\(.*?\)/g, '').trim() : '';
+  // 일본어 주소·역 거리·체크인 시간은 호텔 공식·예약 사이트 안내 기준(시트에 칸이 없어 HOTEL 상수에 둠)
   const hotelHtml = hotel ? `
-    <section class="card"><h2>🏨 숙소<span class="sp"></span>${editBtn(hotel)}</h2>
-      <div class="v pre">${linkify(hotel.value)}</div>
+    <section class="card"><h2>🏨 숙소</h2>
+      <div class="zh">${esc(HOTEL.ja.replace(/ (サンシャイン.*)$/, ''))}<br>${esc((/ (サンシャイン.*)$/.exec(HOTEL.ja) || ['', ''])[1])}</div>
+      <div class="small muted" style="margin-top:4px">${esc(HOTEL.ko)}</div>
+      <div class="row" style="margin-top:12px;border-top:2px dotted var(--line);padding-top:10px"><div class="k">숙소 위치</div><div class="v small">${esc(HOTEL.access)}</div></div>
+      <div class="row"><div class="k">체크인·아웃</div><div class="v small">${esc(HOTEL.checkin)}</div></div>
       <div class="btns">
-        <a class="btn primary" href="${esc(gmapSearch(hotelName))}" rel="noopener">📍 구글지도</a>
-        <button class="btn" onclick="copyText(${esc(JSON.stringify(hotelName))})">이름 복사</button>
+        <button class="btn primary" onclick="copyText(${esc(JSON.stringify(HOTEL.ja))})">일본어 주소 복사</button>
+        <a class="btn" href="${esc(gmapSearch(HOTEL.map))}" rel="noopener">📍 구글지도</a>
       </div>
     </section>` : '';
   const fl = resvData().items.filter(it => /항공/.test(it.cat));
@@ -751,7 +762,7 @@ function renderPrint() {
       <h1>${esc(tripTitle(o))}</h1>
       <div class="pv-sub">${esc(tripDates(o))} · ${esc(members().join(' · '))} · ${esc(new Date(S.data.fetchedAt).toLocaleString('ko-KR'))} 기준</div>
       <div class="pv-box">
-        ${hotel ? `<div><b>🏨 숙소</b> ${esc(hotel.value)} <a href="${esc(gmapSearch(hotelName))}">(구글지도)</a></div>` : ''}
+        ${hotel ? `<div><b>🏨 숙소</b> ${esc(HOTEL.ja)} <a href="${esc(gmapSearch(HOTEL.map))}">(구글지도)</a><br>${esc(HOTEL.access)} · ${esc(HOTEL.checkin)}</div>` : ''}
         ${rest ? `<div style="margin-top:6px">${rest}</div>` : ''}
         ${flights ? `<div style="margin-top:6px"><b>🎫 예약 현황</b>${flights}</div>` : ''}
       </div>
