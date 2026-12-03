@@ -169,10 +169,10 @@ body.is-dragging{overflow:hidden}
 .stpill{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 11px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
 .stpill svg{opacity:.7}
 .stsel{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;font-size:16px;appearance:none;-webkit-appearance:none;cursor:pointer}
-.stpill.ok{background:#e3f4e9;color:#2f8550}
-.stpill.todo{background:var(--accent-bg);color:var(--accent-d)}
-.stpill.warn{background:#fff1dc;color:#a76712}
-.stpill.skip{background:var(--soft);color:var(--sub)}
+.stpill.st-ok{background:#e3f4e9;color:#2f8550}
+.stpill.st-todo{background:var(--accent-bg);color:var(--accent-d)}
+.stpill.st-warn{background:#fff1dc;color:#a76712}
+.stpill.st-skip{background:var(--soft);color:var(--sub)}
 .resv-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0 0 28px;font-size:12.5px;color:var(--sub);align-items:center}
 .resv-code{margin:8px 0 0 28px;font-size:13px}
 .resv-memo{margin:8px 0 0 28px;font-size:13px;color:#5e6182;background:var(--soft);border-radius:10px;padding:8px 10px;cursor:pointer}
@@ -1243,7 +1243,7 @@ function renderResvItem(it) {
         <div class="small muted">${esc(it.cat)}</div>
         <div class="resv-title">${esc(it.title)}</div>
       </div>
-      <label class="stpill ${st ? kind : 'todo'}"><span>${esc(st || '예약 여부')}</span><svg viewBox="0 0 10 6" width="9" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg>
+      <label class="stpill st-${st ? kind : 'todo'}"><span>${esc(st || '예약 여부')}</span><svg viewBox="0 0 10 6" width="9" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg>
         <select class="stsel" onchange="setResvStatus(${it.row}, this.value)" aria-label="예약 여부 바꾸기">
           ${(st ? [] : ['']).concat(opts).map(o => `<option ${o === st ? 'selected' : ''} value="${esc(o)}">${esc(o || '예약 여부')}</option>`).join('')}
         </select></label>
