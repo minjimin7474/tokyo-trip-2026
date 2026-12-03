@@ -1,8 +1,8 @@
 // 화면 파일(index.html·이미지)을 폰에 저장해 두는 서비스 워커.
 // 인터넷이 되면 최신 파일을 쓰고, 느리거나(4초) 끊기면 저장본을 보여 준다.
 // 구글(시트 데이터·지도) 요청은 건드리지 않는다. 일정 데이터는 index.html 이 따로 저장한다.
-const CACHE = 'tokyo-v1'; // 같은 github.io 주소의 다른 여행 앱과 겹치지 않게 'tokyo-' 로 시작
-const ASSETS = ['./', './index.html'];
+const CACHE = 'tokyo-v2'; // 같은 github.io 주소의 다른 여행 앱과 겹치지 않게 'tokyo-' 로 시작
+const ASSETS = ['./', './index.html', './chars.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
